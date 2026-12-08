@@ -200,14 +200,17 @@ if [ "$PLATFORM" = macos-arm64 ]; then
   # The compiler only: it builds for Linux, with the runtime of a Linux
   # archive, and runs on macOS's own Swift runtime, so no standard library
   # for macOS, nor its remote mirror and backtracer (--skip-build-osx, or
-  # build-script still asks ninja for the missing stdlib target).  Without
-  # zstd, and without looking in Homebrew's folder for libraries, so that the
-  # compiler only links with macOS's own.
+  # build-script still asks ninja for the missing stdlib target), nor the
+  # C++ interop overlay, which CMake builds on its own and which needs the
+  # stdlib's _Builtin_float.  Without zstd, and without looking in
+  # Homebrew's folder for libraries, so that the compiler only links with
+  # macOS's own.
   set -- "$@" --swift-darwin-supported-archs=arm64 --stdlib-deployment-targets=macosx-arm64 \
     --build-swift-dynamic-stdlib=0 --build-swift-remote-mirror=0 --build-swift-libexec=0 \
     --skip-build-osx \
     --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;swift-syntax-lib;license" \
-    --extra-cmake-options="-DLLVM_ENABLE_ZSTD=OFF -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew"
+    --extra-cmake-options="-DLLVM_ENABLE_ZSTD=OFF -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew" \
+    --extra-cmake-options="-DSWIFT_BUILD_STDLIB_CXX_MODULE=FALSE"
 else
   # Objective-C interop off Apple platforms means GNUstep's runtime.  The
   # last argument goes on to build-script-impl.
