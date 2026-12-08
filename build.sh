@@ -255,9 +255,11 @@ if [ "$PLATFORM" = macos-arm64 ]; then
     --extra-cmake-options="-DSWIFT_BUILD_STDLIB_CXX_MODULE=FALSE"
 else
   # Objective-C interop off Apple platforms means GNUstep's runtime.  The
-  # last argument goes on to build-script-impl.
+  # last argument goes on to build-script-impl.  libexec is swift-backtrace,
+  # the crash backtracer, which the runtime starts from
+  # usr/libexec/swift/linux.
   set -- "$@" --use-linker=lld \
-    --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;stdlib;sdk-overlay;swift-syntax-lib;swift-remote-mirror;license" \
+    --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;stdlib;sdk-overlay;libexec;swift-syntax-lib;swift-remote-mirror;license" \
     --extra-cmake-options="-DSWIFT_OBJC_INTEROP_INCLUDE_DIRS=$WORK/objc-include" \
     --swift-objc-interop=1
 fi
