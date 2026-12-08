@@ -163,6 +163,9 @@ if [ "$PLATFORM" != macos-arm64 ]; then
   export CMAKE_LIBRARY_PATH
 fi
 
+# Without Embedded Swift, which the toolchain doesn't need: with Objective-C
+# interop on, the gnustep-swift branch passes -enable-objc-interop to
+# EmbeddedPlatform's modules too, which Embedded Swift rejects.
 step "Swift (several hours)"
 set -- \
   --release --no-assertions --no-swift-stdlib-assertions \
@@ -173,6 +176,7 @@ set -- \
   --skip-early-swift-driver \
   --skip-build-benchmarks \
   --skip-build-clang-tools-extra --skip-build-compiler-rt --skip-build-lld \
+  --build-embedded-stdlib=0 \
   --swift-include-tests=0 --llvm-include-tests=0 \
   --build-swift-static-stdlib=0 \
   --install-swift --install-destdir="$STAGE" --install-prefix=/usr \
