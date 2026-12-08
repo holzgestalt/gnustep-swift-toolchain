@@ -179,7 +179,10 @@ set -- \
   --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;stdlib;sdk-overlay;swift-syntax-lib;swift-remote-mirror;license" \
   --extra-cmake-options="-DLLVM_PARALLEL_LINK_JOBS=1 -DSWIFT_PARALLEL_LINK_JOBS=1"
 if [ "$PLATFORM" = macos-arm64 ]; then
-  set -- "$@" --swift-darwin-supported-archs=arm64 --stdlib-deployment-targets=macosx-arm64
+  # Without zstd, which LLVM would otherwise take from Homebrew: the compiler
+  # then only links with macOS's own libraries.
+  set -- "$@" --swift-darwin-supported-archs=arm64 --stdlib-deployment-targets=macosx-arm64 \
+    --extra-cmake-options="-DLLVM_ENABLE_ZSTD=OFF"
 else
   # Objective-C interop off Apple platforms means GNUstep's runtime.  The
   # last argument goes on to build-script-impl.
@@ -225,6 +228,16 @@ if [ "$PLATFORM" != macos-arm64 ]; then
     echo "warning: these still name $BOOTSTRAP:" >&2
     grep -rlF "$BOOTSTRAP" "$STAGE/usr/bin" "$STAGE/usr/lib/swift/host" >&2 || true
   fi
+fi
+
+if [ "$PLATFORM" = macos-arm64 ]; then
+  # The compiler has to run on Macs without Homebrew or MacPorts.
+  step "Libraries"
+  foreign=$(find "$STAGE/usr/bin" "$STAGE/usr/lib" -type f -perm -u+x -exec otool -L {} + 2>/dev/null \
+    | grep -E '^[[:space:]]+(/opt/|/usr/local/)' | sort -u || true)
+  [ -z "$foreign" ] || die "the toolchain links with libraries outside macOS:
+$foreign"
+  echo "only macOS's own libraries"
 fi
 
 step "Packing $NAME"
