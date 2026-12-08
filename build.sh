@@ -74,6 +74,7 @@ if [ -z "$JOBS" ]; then
 fi
 
 step "Checking the tools"
+echo "build.sh from $(git -C "$HERE" log -1 --format='%h %s' 2>/dev/null || echo 'an unknown commit')"
 missing=""
 for tool in git cmake ninja python3 curl xz; do
   command -v $tool >/dev/null 2>&1 || missing="$missing $tool"
@@ -187,6 +188,7 @@ set -- \
   --install-swift --install-destdir="$STAGE" --install-prefix=/usr \
   --extra-cmake-options="-DLLVM_PARALLEL_LINK_JOBS=1 -DSWIFT_PARALLEL_LINK_JOBS=1" \
   --extra-cmake-options="-DSWIFT_BUILD_SOURCEKIT=FALSE -DSWIFT_INCLUDE_DOCS=FALSE" \
+  --extra-cmake-options="-DSWIFT_SHOULD_BUILD_EMBEDDED_STDLIB=FALSE" \
   --extra-cmake-options="-DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF"
 if [ "$PLATFORM" = macos-arm64 ]; then
   # The compiler only: it builds for Linux, with the runtime of a Linux
