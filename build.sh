@@ -193,11 +193,13 @@ set -- \
 if [ "$PLATFORM" = macos-arm64 ]; then
   # The compiler only: it builds for Linux, with the runtime of a Linux
   # archive, and runs on macOS's own Swift runtime, so no standard library
-  # for macOS, nor its remote mirror and backtracer.  Without zstd, and
-  # without looking in Homebrew's folder for libraries, so that the compiler
-  # only links with macOS's own.
+  # for macOS, nor its remote mirror and backtracer (--skip-build-osx, or
+  # build-script still asks ninja for the missing stdlib target).  Without
+  # zstd, and without looking in Homebrew's folder for libraries, so that the
+  # compiler only links with macOS's own.
   set -- "$@" --swift-darwin-supported-archs=arm64 --stdlib-deployment-targets=macosx-arm64 \
     --build-swift-dynamic-stdlib=0 --build-swift-remote-mirror=0 --build-swift-libexec=0 \
+    --skip-build-osx \
     --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;swift-syntax-lib;license" \
     --extra-cmake-options="-DLLVM_ENABLE_ZSTD=OFF -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew"
 else
