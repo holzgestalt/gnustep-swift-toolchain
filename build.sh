@@ -169,7 +169,10 @@ fi
 # gnustep-swift branch passes -enable-objc-interop to EmbeddedPlatform's
 # modules, which Embedded Swift rejects.
 step "Swift (several hours)"
+# --reconfigure: build-script runs CMake only for a new build folder, so
+# without it, options changed here wouldn't reach a build that was started.
 set -- \
+  --reconfigure \
   --release --no-assertions --no-swift-stdlib-assertions \
   --build-subdir=gnustep-swift \
   --jobs="$JOBS" \
@@ -188,13 +191,13 @@ set -- \
 if [ "$PLATFORM" = macos-arm64 ]; then
   # The compiler only: it builds for Linux, with the runtime of a Linux
   # archive, and runs on macOS's own Swift runtime, so no standard library
-  # for macOS, nor its remote mirror and backtracer.  Without zstd, which
-  # LLVM would otherwise take from Homebrew: the compiler then only links
-  # with macOS's own libraries.
+  # for macOS, nor its remote mirror and backtracer.  Without zstd, and
+  # without looking in Homebrew's folder for libraries, so that the compiler
+  # only links with macOS's own.
   set -- "$@" --swift-darwin-supported-archs=arm64 --stdlib-deployment-targets=macosx-arm64 \
     --build-swift-dynamic-stdlib=0 --build-swift-remote-mirror=0 --build-swift-libexec=0 \
     --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;swift-syntax-lib;license" \
-    --extra-cmake-options="-DLLVM_ENABLE_ZSTD=OFF"
+    --extra-cmake-options="-DLLVM_ENABLE_ZSTD=OFF -DCMAKE_IGNORE_PREFIX_PATH=/opt/homebrew"
 else
   # Objective-C interop off Apple platforms means GNUstep's runtime.  The
   # last argument goes on to build-script-impl.
