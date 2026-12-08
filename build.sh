@@ -1,17 +1,25 @@
 #!/bin/sh
-# Builds the GNUstep Swift toolchain for this computer from the sources pinned
-# in sources.conf, and packs it into dist/:
+# Builds the GNUstep Swift toolchain for this computer from the sources in
+# sources.conf, and packs it into dist/:
 #
 #   dist/gnustep-swift-<id>-<platform>.tar.xz          the toolchain
 #   dist/gnustep-swift-<id>-<platform>.tar.xz.sha256   its checksum
+#   dist/gnustep-swift-<id>.sources                    the commits it was built from
+#
+# Sources given by branch (the holzgestalt forks) are built at the branch's
+# commit when the run starts.  The commits go into the archive and the
+# release, so --release builds another platform's archive for a release from
+# the same commits.
 #
 # <id> is the first ten digits of the swift commit; <platform> is macos-arm64,
 # linux-aarch64 or linux-x86_64.  On Linux the archive holds the compiler and
 # the Swift runtime for GNUstep's Objective-C runtime (libobjc2); on macOS, the
 # compiler only, which builds for Linux with the runtime of a Linux archive.
 #
-# Usage: ./build.sh [--work DIR] [--dist DIR] [--jobs N] [--gnustep PREFIX]
+# Usage: ./build.sh [--release TAG] [--work DIR] [--dist DIR] [--jobs N] [--gnustep PREFIX]
 #
+#   --release TAG    the commits of this release (gnustep-swift-<id>, or latest)
+#                    instead of sources.conf, to add this platform's archive to it
 #   --work DIR       sources and build products (default: ./work, about 45 GB)
 #   --dist DIR       where the archive goes (default: ./dist)
 #   --jobs N         parallel compile jobs (default: from cores and memory)
@@ -19,7 +27,8 @@
 #                    with (default: /opt/gnustep)
 #
 # A second run continues where the first stopped: sources already checked out
-# at their commit are kept, and the build reuses what it built.
+# at their commit are kept, and the build reuses what it built.  A branch that
+# moved in between is checked out anew.
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -27,6 +36,7 @@ WORK=$HERE/work
 DIST=$HERE/dist
 JOBS=""
 GNUSTEP=/opt/gnustep
+RELEASE=""
 # The Swift release that builds the compiler's Swift parts on Linux.  On
 # macOS, Xcode's Swift does.
 BOOTSTRAP_VERSION=6.4.2
@@ -36,11 +46,12 @@ step() { echo; echo "== $*"; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
+    --release) RELEASE=$2; shift 2 ;;
     --work) WORK=$2; shift 2 ;;
     --dist) DIST=$2; shift 2 ;;
     --jobs) JOBS=$2; shift 2 ;;
     --gnustep) GNUSTEP=$2; shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,31p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
 done
@@ -56,9 +67,6 @@ case "$(uname -s)-$(uname -m)" in
   Linux-x86_64) PLATFORM=linux-x86_64 ;;
   *) die "unsupported host $(uname -s) $(uname -m)" ;;
 esac
-SWIFT_COMMIT=$(awk '$1 == "swift" { print $3 }' "$HERE/sources.conf")
-ID=$(printf %s "$SWIFT_COMMIT" | cut -c1-10)
-NAME=gnustep-swift-$ID-$PLATFORM
 
 # Compile jobs: one per core, but no more than one per 2.5 GB of memory, as
 # compiling Swift's C++ takes about that much per job.
@@ -113,11 +121,38 @@ fetch() {
   echo "$1: $(echo "$3" | cut -c1-10) (checked out)"
 }
 
+# The commits to build, one source per line as in sources.conf: from the
+# release with --release, else sources.conf with its branches resolved.
 step "Sources"
 mkdir -p "$SRC"
-grep -v '^[[:space:]]*\(#\|$\)' "$HERE/sources.conf" | while read -r folder url commit; do
+SOURCES=$WORK/sources
+if [ -n "$RELEASE" ]; then
+  repo=$(git -C "$HERE" remote get-url origin | sed -E 's#^(https://([^@/]*@)?github\.com/|git@github\.com:|ssh://git@github\.com/)##; s#\.git$##; s#/$##')
+  if [ "$RELEASE" = latest ]; then
+    RELEASE=$(curl -fsSI --retry 2 -o /dev/null -w '%{redirect_url}' "https://github.com/$repo/releases/latest" | sed -n 's#.*/tag/##p')
+    [ -n "$RELEASE" ] || die "github.com/$repo has no release"
+  fi
+  curl -fsSL --retry 3 -o "$SOURCES" "https://github.com/$repo/releases/download/$RELEASE/sources.conf" \
+    || die "$RELEASE has no sources.conf (releases before branches were built from have none)"
+  echo "the commits of $RELEASE"
+else
+  : > "$SOURCES"
+  grep -v '^[[:space:]]*\(#\|$\)' "$HERE/sources.conf" | while read -r folder url ref; do
+    if printf %s "$ref" | grep -qE '^[0-9a-f]{40}$'; then
+      commit=$ref
+    else
+      commit=$(git ls-remote "$url" "refs/heads/$ref" | cut -f1)
+      [ -n "$commit" ] || die "$url has no branch $ref"
+    fi
+    echo "$folder $url $commit" >> "$SOURCES"
+  done
+fi
+while read -r folder url commit; do
   fetch "$folder" "$url" "$commit"
-done
+done < "$SOURCES"
+ID=$(awk '$1 == "swift" { print substr($3, 1, 10) }' "$SOURCES")
+[ -n "$ID" ] || die "no swift in the sources"
+NAME=gnustep-swift-$ID-$PLATFORM
 
 if [ "$PLATFORM" != macos-arm64 ]; then
   step "Bootstrap Swift $BOOTSTRAP_VERSION"
@@ -279,7 +314,8 @@ fi
 step "Packing $NAME"
 share=$STAGE/usr/share/gnustep-swift
 mkdir -p "$share/licenses"
-cp "$HERE/sources.conf" "$share/"
+cp "$SOURCES" "$share/sources.conf"
+cp "$SOURCES" "$DIST/gnustep-swift-$ID.sources"
 cp "$SRC/swift/LICENSE.txt" "$share/licenses/swift.txt"
 cp "$SRC/swift-driver/LICENSE.txt" "$share/licenses/swift-driver.txt"
 cp "$SRC/swift-syntax/LICENSE.txt" "$share/licenses/swift-syntax.txt"

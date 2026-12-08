@@ -12,7 +12,8 @@ this repository, and ProjectCenter's toolchain setup downloads it.
 ## The archives
 
 Each release is named `gnustep-swift-<id>`, after the first ten digits of the
-swift commit, and holds one archive per platform it was built on:
+swift commit, and holds one archive per platform it was built on, and
+`sources.conf`, the commits they were built from:
 
 | Archive | Holds | Used for |
 | --- | --- | --- |
@@ -39,8 +40,12 @@ What a build depends on:
 
 ## Building a release
 
-The sources are pinned in [`sources.conf`](sources.conf). To build a new
-version, change the commits there and commit.
+The sources are listed in [`sources.conf`](sources.conf). swift, swift-driver,
+swift-syntax and libobjc2 are built from the `gnustep-swift` branches of the
+holzgestalt forks, at their latest commit, so a fix pushed there is in the next
+build. The others are pinned to commits; to move one, change it there and
+commit. A build writes the commits it used to `dist/gnustep-swift-<id>.sources`
+and into its archive.
 
 ### On Linux (Debian 12 or 13)
 
@@ -75,11 +80,22 @@ gh auth login        # once, signed in as holzgestalt
 ./release.sh
 ```
 
-`release.sh` makes the release `gnustep-swift-<id>` and uploads the archives
-in `dist/` with their checksums. It publishes as the repository's owner,
-whichever of gh's accounts is active (`--user NAME` for another one), and
-the release points at the checked-out commit, so push it first. Run it on each machine that built one; later
-runs add to the same release. `--draft` keeps a new release unpublished.
+`release.sh` makes the release `gnustep-swift-<id>` of the last build in
+`dist/` and uploads its archives with their checksums and `sources.conf`. It
+publishes as the repository's owner, whichever of gh's accounts is active
+(`--user NAME` for another one), and the release points at the checked-out
+commit, so push it first.
+
+The other platforms' archives go into the same release. As the branches move,
+build them from the release's commits, then publish:
+
+```bash
+./build.sh --release latest      # or --release gnustep-swift-<id>
+./release.sh
+```
+
+`release.sh` refuses an archive built from other commits. `--draft` keeps a
+new release unpublished.
 
 ## Licenses
 
