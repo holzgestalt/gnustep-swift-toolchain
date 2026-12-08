@@ -171,10 +171,10 @@ if [ "$PLATFORM" != macos-arm64 ]; then
 fi
 
 # Only what compiling needs: without SourceKit (the editor service), Swift's
-# own test libraries (the private stdlib), docs, and LLVM's examples and
-# benchmarks.  Without Embedded Swift too: with Objective-C interop on, the
-# gnustep-swift branch passes -enable-objc-interop to EmbeddedPlatform's
-# modules, which Embedded Swift rejects.
+# own test libraries and tools (the private stdlib, swift-reflection-test),
+# docs, and LLVM's examples and benchmarks.  Without Embedded Swift too: with
+# Objective-C interop on, the gnustep-swift branch passes -enable-objc-interop
+# to EmbeddedPlatform's modules, which Embedded Swift rejects.
 step "Swift (several hours)"
 # CMake's own Release flags, without the warnings about variables and
 # functions that only assert() and debug code use: built without
@@ -199,6 +199,7 @@ set -- \
   --install-swift --install-destdir="$STAGE" --install-prefix=/usr \
   --extra-cmake-options="-DLLVM_PARALLEL_LINK_JOBS=1 -DSWIFT_PARALLEL_LINK_JOBS=1" \
   --extra-cmake-options="-DSWIFT_BUILD_SOURCEKIT=FALSE -DSWIFT_INCLUDE_DOCS=FALSE" \
+  --extra-cmake-options="-DSWIFT_INCLUDE_TEST_BINARIES=FALSE" \
   --extra-cmake-options="-DSWIFT_SHOULD_BUILD_EMBEDDED_STDLIB=FALSE" \
   --extra-cmake-options="-DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF" \
   --extra-cmake-options="-DCMAKE_C_FLAGS_RELEASE='$RELEASE_FLAGS' -DCMAKE_CXX_FLAGS_RELEASE='$RELEASE_FLAGS'"
