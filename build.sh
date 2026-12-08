@@ -170,6 +170,11 @@ fi
 # gnustep-swift branch passes -enable-objc-interop to EmbeddedPlatform's
 # modules, which Embedded Swift rejects.
 step "Swift (several hours)"
+# CMake's own Release flags, without the warnings about variables and
+# functions that only assert() and debug code use: built without
+# assertions, LLVM and Swift give thousands.
+# build-script sets CMAKE_C(XX)_FLAGS itself, so these go in the Release ones.
+RELEASE_FLAGS="-O3 -DNDEBUG -Wno-unused-variable -Wno-unused-but-set-variable -Wno-unused-function"
 # --reconfigure: build-script runs CMake only for a new build folder, so
 # without it, options changed here wouldn't reach a build that was started.
 set -- \
@@ -189,7 +194,8 @@ set -- \
   --extra-cmake-options="-DLLVM_PARALLEL_LINK_JOBS=1 -DSWIFT_PARALLEL_LINK_JOBS=1" \
   --extra-cmake-options="-DSWIFT_BUILD_SOURCEKIT=FALSE -DSWIFT_INCLUDE_DOCS=FALSE" \
   --extra-cmake-options="-DSWIFT_SHOULD_BUILD_EMBEDDED_STDLIB=FALSE" \
-  --extra-cmake-options="-DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF"
+  --extra-cmake-options="-DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF" \
+  --extra-cmake-options="-DCMAKE_C_FLAGS_RELEASE='$RELEASE_FLAGS' -DCMAKE_CXX_FLAGS_RELEASE='$RELEASE_FLAGS'"
 if [ "$PLATFORM" = macos-arm64 ]; then
   # The compiler only: it builds for Linux, with the runtime of a Linux
   # archive, and runs on macOS's own Swift runtime, so no standard library
