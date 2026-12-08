@@ -159,6 +159,12 @@ if [ "$PLATFORM" != macos-arm64 ]; then
   rm -rf "$WORK/objc-include"
   cp -R "$WORK/objc/include" "$WORK/objc-include"
   cp -R "$SRC/swift/stdlib/public/runtime/GNUstepCompatHeaders/." "$WORK/objc-include/"
+  # libobjc2's private protocol.h (with selector.h, which it includes): the
+  # runtime needs the complete Protocol type that relative pointers to it
+  # require, and includes it where __has_include finds it ("[Runtime] Build
+  # the Objective-C parts of the runtime against GNUstep" in swift).  The
+  # installed headers only declare it.
+  cp "$SRC/libobjc2/protocol.h" "$SRC/libobjc2/selector.h" "$WORK/objc-include/"
   # CMake's find_library: libobjc from here, gnustep-base from GNUstep.
   CMAKE_LIBRARY_PATH=$WORK/objc/lib:$GNUSTEP/lib
   export CMAKE_LIBRARY_PATH
