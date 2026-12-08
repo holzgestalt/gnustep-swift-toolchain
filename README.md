@@ -71,12 +71,14 @@ commands, without `apt-get`.
 ### Publishing
 
 ```bash
-gh auth login        # once
+gh auth login        # once, signed in as holzgestalt
 ./release.sh
 ```
 
 `release.sh` makes the release `gnustep-swift-<id>` and uploads the archives
-in `dist/` with their checksums. Run it on each machine that built one; later
+in `dist/` with their checksums. It publishes as the repository's owner,
+whichever of gh's accounts is active (`--user NAME` for another one), and
+the release points at the checked-out commit, so push it first. Run it on each machine that built one; later
 runs add to the same release. `--draft` keeps a new release unpublished.
 
 ## Licenses
