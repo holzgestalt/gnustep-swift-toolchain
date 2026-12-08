@@ -163,9 +163,11 @@ if [ "$PLATFORM" != macos-arm64 ]; then
   export CMAKE_LIBRARY_PATH
 fi
 
-# Without Embedded Swift, which the toolchain doesn't need: with Objective-C
-# interop on, the gnustep-swift branch passes -enable-objc-interop to
-# EmbeddedPlatform's modules too, which Embedded Swift rejects.
+# Only what compiling needs: without SourceKit (the editor service), Swift's
+# own test libraries (the private stdlib), docs, and LLVM's examples and
+# benchmarks.  Without Embedded Swift too: with Objective-C interop on, the
+# gnustep-swift branch passes -enable-objc-interop to EmbeddedPlatform's
+# modules, which Embedded Swift rejects.
 step "Swift (several hours)"
 set -- \
   --release --no-assertions --no-swift-stdlib-assertions \
@@ -176,21 +178,28 @@ set -- \
   --skip-early-swift-driver \
   --skip-build-benchmarks \
   --skip-build-clang-tools-extra --skip-build-compiler-rt --skip-build-lld \
-  --build-embedded-stdlib=0 \
+  --build-embedded-stdlib=0 --build-swift-private-stdlib=0 \
   --swift-include-tests=0 --llvm-include-tests=0 \
   --build-swift-static-stdlib=0 \
   --install-swift --install-destdir="$STAGE" --install-prefix=/usr \
-  --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;stdlib;sdk-overlay;swift-syntax-lib;swift-remote-mirror;license" \
-  --extra-cmake-options="-DLLVM_PARALLEL_LINK_JOBS=1 -DSWIFT_PARALLEL_LINK_JOBS=1"
+  --extra-cmake-options="-DLLVM_PARALLEL_LINK_JOBS=1 -DSWIFT_PARALLEL_LINK_JOBS=1" \
+  --extra-cmake-options="-DSWIFT_BUILD_SOURCEKIT=FALSE -DSWIFT_INCLUDE_DOCS=FALSE" \
+  --extra-cmake-options="-DLLVM_INCLUDE_EXAMPLES=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF"
 if [ "$PLATFORM" = macos-arm64 ]; then
-  # Without zstd, which LLVM would otherwise take from Homebrew: the compiler
-  # then only links with macOS's own libraries.
+  # The compiler only: it builds for Linux, with the runtime of a Linux
+  # archive, and runs on macOS's own Swift runtime, so no standard library
+  # for macOS, nor its remote mirror and backtracer.  Without zstd, which
+  # LLVM would otherwise take from Homebrew: the compiler then only links
+  # with macOS's own libraries.
   set -- "$@" --swift-darwin-supported-archs=arm64 --stdlib-deployment-targets=macosx-arm64 \
+    --build-swift-dynamic-stdlib=0 --build-swift-remote-mirror=0 --build-swift-libexec=0 \
+    --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;swift-syntax-lib;license" \
     --extra-cmake-options="-DLLVM_ENABLE_ZSTD=OFF"
 else
   # Objective-C interop off Apple platforms means GNUstep's runtime.  The
   # last argument goes on to build-script-impl.
   set -- "$@" --use-linker=lld \
+    --swift-install-components="autolink-driver;compiler;compiler-swift-syntax-lib;clang-builtin-headers;stdlib;sdk-overlay;swift-syntax-lib;swift-remote-mirror;license" \
     --extra-cmake-options="-DSWIFT_OBJC_INTEROP_INCLUDE_DIRS=$WORK/objc-include" \
     --swift-objc-interop=1
 fi
